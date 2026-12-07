@@ -106,14 +106,15 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/workspac
 
 ## Run on Kubernetes
 
-`k8s/deployment.yaml` keeps 2 pods of the app running and restarts a pod whose `/health` stops answering. `k8s/service.yaml` puts one address in front of the pods. With Kubernetes turned on in Docker Desktop (Settings → Kubernetes):
+`k8s/deployment.yaml` keeps 2 pods of the app running and restarts a pod whose `/health` stops answering. `k8s/service.yaml` puts one address in front of the pods. With Kubernetes turned on in Docker Desktop (Settings → Kubernetes), which uses images you built locally:
 
 ```bash
 docker build -t devops-1:local .
 kubectl apply -f k8s/
 kubectl rollout status deployment/devops-1
 kubectl get pods
-curl http://localhost:30080/health
+kubectl port-forward service/devops-1 8080:80   # keep running; use a second terminal below
+curl http://localhost:8080/health
 kubectl delete pod <one-pod-name>   # Kubernetes starts a replacement by itself
 kubectl get pods
 kubectl delete -f k8s/
