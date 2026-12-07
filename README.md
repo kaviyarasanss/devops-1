@@ -1,6 +1,6 @@
 # devops-1
 
-A small NestJS API used to practise a full CI pipeline: local checks before a commit, automated checks on every pull request, a Docker image that is built and started in CI, and a protected `main` branch.
+A small NestJS API used to practise a full CI pipeline: local checks before a commit, automated checks on every pull request, a Docker image that is built and started in CI, a Kubernetes deployment that is checked in CI, and a protected `main` branch.
 
 The app has one endpoint that matters for the pipeline:
 
@@ -16,7 +16,8 @@ flowchart LR
   B --> C[Push + pull request]
   C --> D[CI job kavi-job-1<br/>lint, format check, unit tests,<br/>e2e tests, build]
   D --> E[CI job kavi-docker-job-1<br/>build image, run container,<br/>call /health]
-  E --> F{Required checks green?}
+  E --> K[CI job kavi-k8s-job-1<br/>deploy to a Kubernetes cluster,<br/>call /health]
+  K --> F{Required checks green?}
   F -->|yes| G[Squash merge to main]
   F -->|no| H[Merge blocked]
   G --> I[CI runs again on main]
@@ -27,13 +28,14 @@ flowchart LR
 | Pre-commit hook (`.husky/pre-commit`) | Developer laptop, on `git commit` | oxlint and Prettier on staged `.ts` files, unit tests | Yes, `git commit --no-verify` |
 | `kavi-job-1` (`.github/workflows/ci.yml`) | GitHub Actions, Ubuntu | `npm ci`, lint, format check, unit tests, e2e tests, build | No, required check |
 | `kavi-docker-job-1` | GitHub Actions, Ubuntu, after `kavi-job-1` | Docker image builds, container starts, `/health` answers | No, required check |
+| `kavi-k8s-job-1` | GitHub Actions, Ubuntu, after `kavi-docker-job-1` | The `k8s/` files deploy to a throwaway Kubernetes cluster (kind), both pods become ready, `/health` answers through the Service | No, required check |
 
 ## Branch protection
 
 `main` is protected by the `protect-main` ruleset:
 
 - Changes reach `main` only through a pull request.
-- `kavi-job-1` and `kavi-docker-job-1` must pass before merging.
+- `kavi-job-1`, `kavi-docker-job-1` and `kavi-k8s-job-1` must pass before merging.
 - `main` cannot be deleted or force-pushed.
 - Pull requests are merged with squash only, so each pull request becomes one commit on `main`.
 
@@ -89,6 +91,21 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/workspac
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/workspace -w /workspace/infra hashicorp/terraform:1.9.8 apply -auto-approve
 for i in 1 2 3 4 5 6 7 8 9 10; do curl -fs http://localhost:8080/health && break; sleep 2; done
 docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/workspace -w /workspace/infra hashicorp/terraform:1.9.8 destroy -auto-approve
+```
+
+## Run on Kubernetes
+
+`k8s/deployment.yaml` keeps 2 pods of the app running and restarts a pod whose `/health` stops answering. `k8s/service.yaml` puts one address in front of the pods. With Kubernetes turned on in Docker Desktop (Settings → Kubernetes):
+
+```bash
+docker build -t devops-1:local .
+kubectl apply -f k8s/
+kubectl rollout status deployment/devops-1
+kubectl get pods
+curl http://localhost:30080/health
+kubectl delete pod <one-pod-name>   # Kubernetes starts a replacement by itself
+kubectl get pods
+kubectl delete -f k8s/
 ```
 
 ## Further reading

@@ -1,0 +1,14 @@
+# Service: one stable address in front of the pods. It spreads requests over every
+# ready pod, so callers never need to know which pods exist right now.
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-1
+spec:
+  type: NodePort
+  selector:
+    app: devops-1 # send traffic to pods with this label
+  ports:
+    - port: 80 # the Service's own port inside the cluster
+      targetPort: 3000 # the app's port inside each pod
+      nodePort: 30080 # on Docker Desktop: http://localhost:30080
