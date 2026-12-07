@@ -5,10 +5,9 @@ kind: Service
 metadata:
   name: devops-1
 spec:
-  type: NodePort
+  type: ClusterIP # reachable inside the cluster; from your laptop use kubectl port-forward
   selector:
     app: devops-1 # send traffic to pods with this label
   ports:
     - port: 80 # the Service's own port inside the cluster
       targetPort: 3000 # the app's port inside each pod
-      nodePort: 30080 # on Docker Desktop: http://localhost:30080

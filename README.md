@@ -39,6 +39,17 @@ flowchart LR
 - `main` cannot be deleted or force-pushed.
 - Pull requests are merged with squash only, so each pull request becomes one commit on `main`.
 
+## Deploy
+
+`.github/workflows/deploy.yml` (`Deploy-1`) runs after `CI-1` passes on `main`, and can also be started by hand from the Actions tab:
+
+1. Builds the image and pushes it to GitHub Container Registry as `ghcr.io/kaviyarasanss/devops-1:<commit SHA>`.
+2. Starts a throwaway Kubernetes cluster (kind) that stands in for a real one such as AWS EKS.
+3. Pulls that exact image from the registry, applies `k8s/` and rolls the image out to both pods.
+4. Calls `/health` through the Service (the post-deployment health check).
+
+Only one deployment runs at a time. See [docs/deployment-flow.md](docs/deployment-flow.md) for how this maps to a cloud deployment.
+
 ## Run locally
 
 ```bash
@@ -95,14 +106,15 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/workspac
 
 ## Run on Kubernetes
 
-`k8s/deployment.yaml` keeps 2 pods of the app running and restarts a pod whose `/health` stops answering. `k8s/service.yaml` puts one address in front of the pods. With Kubernetes turned on in Docker Desktop (Settings → Kubernetes):
+`k8s/deployment.yaml` keeps 2 pods of the app running and restarts a pod whose `/health` stops answering. `k8s/service.yaml` puts one address in front of the pods. With Kubernetes turned on in Docker Desktop (Settings → Kubernetes), which uses images you built locally:
 
 ```bash
 docker build -t devops-1:local .
 kubectl apply -f k8s/
 kubectl rollout status deployment/devops-1
 kubectl get pods
-curl http://localhost:30080/health
+kubectl port-forward service/devops-1 8080:80   # keep running; use a second terminal below
+curl http://localhost:8080/health
 kubectl delete pod <one-pod-name>   # Kubernetes starts a replacement by itself
 kubectl get pods
 kubectl delete -f k8s/
