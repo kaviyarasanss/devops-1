@@ -15,9 +15,9 @@ flowchart LR
 | Stage | What happens | In this repository |
 |---|---|---|
 | Build image | `docker build` packs `dist`, runtime packages and Node into one image | `Dockerfile`, built in CI by `kavi-docker-job-1` |
-| Registry | The image is uploaded and stored, tagged with the commit SHA so every deploy can be traced to a commit | Not used; images stay local |
-| Run | A platform (Kubernetes, ECS, a VM with Docker) pulls the image and starts containers, usually several copies | `infra/main.tf` runs one container on the local Docker engine with Terraform |
-| Health check | After the new version starts, the pipeline calls a health endpoint and only reports success if it answers | `GET /health`, called by `kavi-docker-job-1` after starting the container |
+| Registry | The image is uploaded and stored, tagged with the commit SHA so every deploy can be traced to a commit | `Deploy-1` pushes `ghcr.io/kaviyarasanss/devops-1:<commit SHA>` to GitHub Container Registry |
+| Run | A platform (Kubernetes, ECS, a VM with Docker) pulls the image and starts containers, usually several copies | `Deploy-1` pulls that image and rolls it out to 2 pods on a kind Kubernetes cluster with `k8s/`; `infra/main.tf` runs one container on the local Docker engine with Terraform |
+| Health check | After the new version starts, the pipeline calls a health endpoint and only reports success if it answers | `GET /health`: Kubernetes probes call it on every pod, and `Deploy-1` calls it through the Service after the rollout |
 
 ## Who does what
 
@@ -29,4 +29,4 @@ flowchart LR
 
 ## Credentials
 
-Pushing to a registry and updating the platform needs cloud credentials, so a deploy workflow must log in to the cloud account. How a pipeline should get those credentials is covered in [aws-iam-oidc.md](aws-iam-oidc.md).
+`Deploy-1` logs in to GHCR with the run's own `GITHUB_TOKEN`, which GitHub creates for each run and expires when the run ends, and its kind cluster lives only inside the run. A deploy to a real cloud needs cloud credentials, so the workflow must log in to the cloud account. How a pipeline should get those credentials is covered in [aws-iam-oidc.md](aws-iam-oidc.md).

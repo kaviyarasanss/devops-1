@@ -39,6 +39,17 @@ flowchart LR
 - `main` cannot be deleted or force-pushed.
 - Pull requests are merged with squash only, so each pull request becomes one commit on `main`.
 
+## Deploy
+
+`.github/workflows/deploy.yml` (`Deploy-1`) runs after `CI-1` passes on `main`, and can also be started by hand from the Actions tab:
+
+1. Builds the image and pushes it to GitHub Container Registry as `ghcr.io/kaviyarasanss/devops-1:<commit SHA>`.
+2. Starts a throwaway Kubernetes cluster (kind) that stands in for a real one such as AWS EKS.
+3. Pulls that exact image from the registry, applies `k8s/` and rolls the image out to both pods.
+4. Calls `/health` through the Service (the post-deployment health check).
+
+Only one deployment runs at a time. See [docs/deployment-flow.md](docs/deployment-flow.md) for how this maps to a cloud deployment.
+
 ## Run locally
 
 ```bash
