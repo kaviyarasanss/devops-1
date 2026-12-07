@@ -35,3 +35,30 @@ jobs:
           done
           docker logs kavi-container-1
           exit 1
+
+  kavi-k8s-job-1:
+    needs: kavi-docker-job-1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t devops-1:local .
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: kavi-kind
+      - run: kind load docker-image devops-1:local --name kavi-kind
+      - run: kubectl apply -f k8s/
+      - run: kubectl rollout status deployment/devops-1 --timeout=120s
+      - name: Call /health through the Service
+        run: |
+          kubectl port-forward service/devops-1 8080:80 &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fs http://localhost:8080/health && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Show pods and logs
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe pods -l app=devops-1
+          kubectl logs -l app=devops-1 --tail=50

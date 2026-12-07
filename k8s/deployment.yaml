@@ -1,0 +1,49 @@
+# Deployment: tells Kubernetes "keep 2 copies (pods) of this container running".
+# If a pod crashes or is deleted, Kubernetes starts a new one by itself.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-1
+  labels:
+    app: devops-1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: devops-1 # this Deployment owns the pods that carry this label
+  template:
+    metadata:
+      labels:
+        app: devops-1
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "node" user from the Dockerfile, as a number Kubernetes can check
+      containers:
+        - name: app
+          image: devops-1:local # built with: docker build -t devops-1:local .
+          imagePullPolicy: IfNotPresent # use the local image; don't download it from a registry
+          ports:
+            - containerPort: 3000
+          # Readiness: send traffic to this pod only after /health answers.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          # Liveness: if /health stops answering, restart the container.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
